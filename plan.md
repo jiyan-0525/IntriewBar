@@ -21,9 +21,9 @@
 
 ### 阶段 0：仓库与工程基础
 
-- [ ] 整理目录结构（`cmd/api`、`internal/...`）
-- [ ] 配置 `go test` 和基础格式检查
-- [ ] 写 README 的运行说明
+- [x] 整理目录结构（`cmd/api`、`internal/...`）
+- [x] 配置 `go test` 和基础格式检查（`make check`）
+- [x] 写 README 的运行说明
 
 ### 阶段 1：后端骨架
 
@@ -87,3 +87,4 @@
 ## 6. 进度记录
 
 - 2026-12-03：创建计划框架。
+- 2026-12-03：完成阶段 0。补充 `cmd/api`、`cmd/worker` 的空 `main` 占位（原文件为空，导致构建失败）；新增 `Makefile`（`make check`）和 `README.md` 运行说明。
