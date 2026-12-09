@@ -1,10 +1,25 @@
-# DocPilot
+<div align="center">
 
-A Go + Python RAG system for PDF question answering with source citations.
+# 📄 DocPilot
 
-Upload a PDF, ask questions in natural language, and get answers that point back to the page they came from.
+**Upload a PDF, ask in natural language, get answers with page-numbered citations.**  
 
-> 🚧 **Work in progress.** Upload and text extraction work. Chunking, retrieval, and question answering are in development. See [Status](#status).
+[![Go](https://img.shields.io/badge/Go-1.26+-00ADD8.svg?style=flat-square&logo=go&logoColor=white)](https://go.dev)
+[![Python](https://img.shields.io/badge/Python-3.14-3776AB.svg?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688.svg?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL%20%2B%20pgvector-4169E1.svg?style=flat-square&logo=postgresql&logoColor=white)](https://github.com/pgvector/pgvector)
+[![Docker](https://img.shields.io/badge/Docker-2496ED.svg?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com)
+[![Status](https://img.shields.io/badge/Status-In%20Progress-yellow.svg?style=flat-square)](#status)
+
+*Go API • Python RAG • PostgreSQL + pgvector • Docker • Scaleway*
+
+<br />
+
+<!-- ![DocPilot UI Overview](docs/images/ui-overview.png) -->
+
+</div>
+
+DocPilot is a RAG (retrieval-augmented generation) system for PDF documents. It has a Go API for uploads and metadata, a Python service that parses and chunks the text, and PostgreSQL with pgvector for semantic search. Every answer cites the page and section it came from, so you can check the source instead of trusting the model. Upload and text extraction work today; chunking, retrieval, and question answering are in progress (see [Status](#status)).
 
 ## Overview
 
