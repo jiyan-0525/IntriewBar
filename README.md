@@ -1,86 +1,167 @@
 # DocPilot
 
-Upload a PDF, ask questions in natural language, and get answers with source citations (page numbers and sections).
+A Go + Python RAG system for PDF question answering with source citations.
 
-> Status: early development (phase 0). The CLI is a prototype, and the API, ingestion worker, and RAG service are not implemented yet.
+Upload a PDF, ask questions in natural language, and get answers that point back to the page they came from.
 
-## What it does
+> 🚧 **Work in progress.** Upload and text extraction work. Chunking, retrieval, and question answering are in development. See [Status](#status).
 
-1. You upload a PDF through the Go API.
-2. A worker extracts the text page by page, splits it into chunks, and creates embeddings.
-3. The chunks and their vectors are stored in PostgreSQL with pgvector.
-4. When you ask a question, the Python agent finds the most relevant chunks and writes an answer that cites its sources, such as `[p. 3, Mandatory Part]`.
+## Overview
 
-## Tech stack
+DocPilot is a portfolio project that demonstrates:
 
-| Area | Technology |
-| --- | --- |
-| Backend API and worker | Go (`net/http`, pgx) |
-| RAG and agent service | Python 3.12, FastAPI |
-| Database | PostgreSQL 16 + pgvector |
-| Job queue | Redis (planned) |
-| PDF parsing | `pdftotext` (Poppler) |
-| Models | Scaleway Generative APIs (planned; OpenAI-compatible) |
-| Cloud | Scaleway (planned) |
-| Local services | Docker Compose |
+- Go backend development (API gateway, ingestion)
+- Python RAG services (parsing, chunking, retrieval, generation)
+- PostgreSQL + pgvector for vector search
+- Docker, CI/CD, and cloud deployment (Scaleway)
 
-## Project plan
+## Demo
 
-The full plan, with phases, milestones, and open decisions, is in [plan1.md](plan1.md). The older plan is in [plan.md](plan.md).
+### Upload (working now)
 
-## Quick start
+```bash
+curl -F "file=@sample.pdf" http://localhost:8000/upload
+```
+
+Response from a two-page test PDF:
+
+```json
+{
+  "filename": "sample.pdf",
+  "saved_to": "uploads/sample.pdf",
+  "pages": 2,
+  "chunks": 1,
+  "preview": "DocPilot sample document. Page one describes the mandatory features.\nPage two lists evaluation criteria and forbidden rules.\n"
+}
+```
+
+### Question answering (planned, Phase 5)
+
+Answers will cite the page and section of every claim. The format is:
+
+```text
+Q: What are the mandatory features?
+
+A: The project must implement user login and file upload [p. 1, Mandatory features].
+   Evaluation focuses on error handling [p. 2, Evaluation criteria].
+```
+
+A web UI screenshot will be added in Phase 7.
+
+## Architecture
+
+```text
+User
+ │
+ ▼
+Go API (cmd/api)                  upload, metadata, validation, auth (planned)
+ │
+ ▼
+Python RAG Service (src/docpilot) parse, chunk, embed, retrieve, generate
+ │
+ ├── PostgreSQL + pgvector        document metadata, chunks, vectors
+ ├── Local storage (uploads/)     raw PDFs (object storage later)
+ └── LLM / embedding API          Scaleway Generative APIs
+```
+
+| Layer | Language | Responsibility |
+| --- | --- | --- |
+| API gateway | Go | Public endpoints, upload validation, metadata, forwarding questions to Python |
+| Ingestion worker | Go (`cmd/worker`) | Queue jobs: extract → chunk → embed → store (planned) |
+| RAG service | Python (FastAPI) | PDF parsing, chunking, retrieval, answer generation, citations |
+| Data | PostgreSQL + pgvector | Metadata, chunks, cosine similarity search |
+
+See [docs/archive/DEV_PLAN.md](docs/archive/DEV_PLAN.md) for the full design and roadmap.
+
+## Getting Started
 
 ### Prerequisites
 
-- Go 1.26 or newer
-- [uv](https://docs.astral.sh/uv/) (Python package manager), with Python 3.12
-- Docker and Docker Compose (needed for the database; optional until phase 1)
-- `make` (optional)
+- [Docker](https://docs.docker.com/get-docker/) (for PostgreSQL + pgvector and Redis)
+- [uv](https://docs.astral.sh/uv/) with Python 3.14
+- Go 1.26+
 
-### 1. Check the Go code
-
-```bash
-make check
-```
-
-This runs the formatting check, `go vet`, and `go test`.
-
-### 2. Run the CLI prototype
-
-```bash
-go run ./cmd/cli ask "What are the mandatory features?"
-```
-
-For now it prints a placeholder answer.
-
-### 3. Start the database (optional until phase 1)
+### 1. Start the database and Redis
 
 ```bash
 docker compose up -d
 ```
 
-This starts PostgreSQL with pgvector and Redis. Stop them with `docker compose down`.
+This starts PostgreSQL 16 with pgvector on port `5432` and Redis on port `6379`. The default development credentials are in `docker-compose.yml` and are for local use only.
 
-### 4. Run the Python service (coming in phase 1)
+### 2. Run the Python RAG service
 
 ```bash
-cd rag
-uv run uvicorn app.main:app --reload
+uv sync
+uv run uvicorn docpilot.main:app --port 8000 --reload
 ```
 
-## Project structure
+Check it is running:
+
+```bash
+curl http://localhost:8000/healthz
+# {"status":"ok"}
+```
+
+Upload a PDF:
+
+```bash
+curl -F "file=@sample.pdf" http://localhost:8000/upload
+```
+
+Uploaded files are saved to `uploads/`, which is git-ignored.
+
+### 3. Run the Go side
+
+```bash
+go run ./cmd/api
+```
+
+Currently this calls the Python `/healthz` endpoint and prints the response, which verifies Go → Python communication. The Go HTTP server is planned for Phase 2.
+
+### 4. Run checks
+
+```bash
+make check   # gofmt, go vet, go test
+```
+
+## Project Layout
 
 ```text
-cmd/
-├── api/       # HTTP API entry point (not implemented yet)
-├── cli/       # Command-line interface (prototype)
-└── worker/    # Ingestion worker entry point (not implemented yet)
-internal/
-└── storage/   # Stores uploaded PDFs on local disk
-migrations/    # Database schema (SQL)
-rag/           # Python RAG and agent service (in progress)
+cmd/api/           Go API entry point
+cmd/cli/           CLI (planned, Phase 7)
+cmd/worker/        Ingestion worker (planned)
+internal/storage/  Local file storage
+src/docpilot/      Python RAG service (FastAPI)
+migrations/        PostgreSQL schema
+docs/              Development plan and archived plans
 ```
 
-## Design notes
+## Tech Stack
 
-- [README_python.md](README_python.md): Python agent design and Go/Python responsibilities
+| Area | Technology |
+| --- | --- |
+| API | Go |
+| RAG | Python + FastAPI |
+| PDF parsing | PyMuPDF |
+| Chunking | LangChain Text Splitters |
+| Database | PostgreSQL + pgvector |
+| Cloud | Scaleway |
+| CI/CD | GitHub Actions |
+| Containers | Docker |
+
+## Status
+
+**Completed**
+
+- Python FastAPI service with health check
+- PDF upload and local storage
+- PDF text extraction
+- Go → Python communication
+
+**In progress**
+
+- Text chunking with page numbers
+- Go upload endpoint (`POST /documents`)
+
+See [docs/archive/DEV_PLAN.md](docs/archive/DEV_PLAN.md) for the full roadmap.

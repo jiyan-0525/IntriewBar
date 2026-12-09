@@ -1,9 +1,11 @@
-docpilot
 # local uploads and data
 data/
+uploads/
 *.pdf
 
 # secrets
-.env__pycache__/
+.env
+
+# python
+__pycache__/
 *.pyc
-uploads/

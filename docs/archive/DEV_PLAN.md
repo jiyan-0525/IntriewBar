@@ -1,13 +1,223 @@
-# DocPilot Development Plan (v2: Python RAG + Go API + Cloud Deployment)
+# DocPilot Plan
 
-## 1. Goal
+## Part 1: Project Plan
+
+
+### 1. Goal
+
+#### One-line Goal
+
+Upload PDF documents, ask questions in natural language, and receive answers with page-numbered citations.
+
+#### Project Purpose
+
+DocPilot is a portfolio project designed to demonstrate:
+
+- Go backend development
+- Python AI/RAG development
+- API design
+- PostgreSQL and vector search
+- Docker and cloud deployment
+- CI/CD workflows
+
+#### Scope
+
+- Single user
+- PDF documents
+- Résumés and technical documentation
+- Local development environment
+- Source-aware question answering
+
+#### Out of Scope
+
+- Multi-tenancy
+- User management
+- Real-time collaboration
+- Enterprise features
+- Multi-document comparison
+
+---
+
+### 2. Architecture
+
+```text
+DocPilot/
+├── cmd/
+│   ├── api/            # Go API: healthz, upload, call Python service (Phase 1–2)
+│   ├── cli/            # CLI: upload / ask (Phase 7)
+│   └── worker/         # Ingestion worker (Phase 3+, currently empty)
+├── internal/
+│   ├── api/            # HTTP routes and handlers (Phase 1–2)
+│   ├── documents/      # Document metadata (Phase 2, 6)
+│   ├── storage/        # Local file storage local.go (Phase 2, exists)
+│   ├── chunking/       # Chunk result queries (Phase 3)
+│   └── observability/  # Structured logging, request IDs (Phase 10)
+├── src/
+│   └── docpilot/       # Python RAG Service (FastAPI)
+│       ├── main.py     # Entry: /healthz, /upload (Phase 1–2, exists)
+│       ├── services/
+│       │   ├── pdf_service.py   # PDF parsing and chunking (Phase 2–3, empty file exists)
+│       │   └── rag_service.py   # Retrieval, generation, citations (Phase 4–5, empty file exists)
+│       └── ...         # Later: db.py (pgvector), citations.py (Phase 5–6)
+├── docs/
+│   ├── 2026-12-09.md   # Task checklists per phase (dated)
+│   └── archive/        # Historical plans
+├── migrations/
+│   └── 001_init.sql    # documents / document_chunks / pgvector (Phase 6, exists)
+├── web/                # Web UI (Phase 7)
+├── tests/              # Go and Python tests (Phase 8)
+├── uploads/            # Local PDF storage directory (Phase 2, created at runtime)
+├── Makefile            # test / vet / fmt / check
+├── docker-compose.yml  # PostgreSQL + pgvector, Redis (Phase 8)
+└── pyproject.toml      # Python dependencies (uv)
+```
+
+#### Responsibilities
+
+**Go API**
+
+- Public API endpoints
+- File upload
+- Request validation
+- Metadata management
+- Service orchestration
+- Authentication and rate limiting (Phase 10)
+- Audit logging
+
+**Python RAG Service**
+
+- PDF parsing
+- Text extraction
+- Text chunking
+- Embeddings
+- Retrieval
+- Answer generation
+- Citation generation
+
+#### Go / Python Boundary
+
+| Layer | Owner | Responsibility |
+| --- | --- | --- |
+| API Gateway & Upload | Go (`cmd/api`) | `POST /documents`, `GET /documents/{id}`, forwards questions to the Python service |
+| Ingestion Pipeline | Go (`cmd/worker`) | Pops jobs from a Redis queue → text extraction → chunking → batch embeddings → insert into `document_chunks` |
+| Agent Orchestrator | Python (`src/docpilot`) | Embeds the question → cosine search in Postgres → intent routing → type-specific analyzer → answer with citations |
+
+#### Question Answering Design
+
+**Intent routing**: each question is routed to one analyzer by keyword match.
+
+| Intent | Trigger examples | Behavior |
+| --- | --- | --- |
+| `subject_42` | mandatory, forbidden, evaluation, turn in | Summarize goal, mandatory features, forbidden rules, evaluation criteria |
+| `resume` | jd, resume, cv, fit | Extract skills and experience, evaluate fit against a JD |
+| `general_qa` | (default) | Answer strictly from the provided context |
+
+**Citation format**: each cited source is labeled `[p. X, Section]`. Duplicate `(page, section)` pairs are merged into one citation.
+
+---
+
+### 3. Technology Choices
+
+| Area | Choice |
+| --- | --- |
+| API Backend | Go (net/http) |
+| RAG Service | Python + FastAPI |
+| Dependency Management | uv |
+| PDF Parsing | PyMuPDF |
+| Text Chunking | LangChain Text Splitters |
+| Vector Database | PostgreSQL + pgvector |
+| Storage | Local filesystem → Object Storage |
+| Models | Scaleway Generative APIs |
+| Cloud | Scaleway |
+| Containers | Docker |
+| CI/CD | GitHub Actions |
+| Infrastructure | Terraform (later) |
+
+---
+
+### 4. Phases
+
+| Phase | Name | Status | Acceptance |
+| --- | --- | --- | --- |
+| 0 | Foundation | ✅ | Repository, Go module, Python project, Makefile |
+| 1 | Service Skeleton | ✅ | Go and Python start; health checks return HTTP 200 |
+| 2 | Document Upload | 🚧 | Valid PDF uploads; invalid files are rejected |
+| 3 | Text Extraction & Chunking | 🚧 | PDF is split into chunks; page numbers are preserved |
+| 4 | Retrieval | Planned | Relevant chunks returned with correct page references |
+| 5 | Question Answering | Planned | Answers contain source pages; no hallucination when evidence is missing |
+| 6 | Persistence | Planned | Chunks stored permanently; semantic search works |
+| 7 | User Interface | Planned | Full flow (upload → ask → citations) can be demonstrated |
+| 8 | Containers & CI/CD | Planned | Project builds automatically |
+| 9 | Cloud Deployment | Planned | Public URL; upload and ask work online |
+| 10 | Production Readiness | Planned | Observability, security, reliability, and backup in place |
+| 11 | Evaluation | Planned | Evaluation report with retrieval, citation, and refusal metrics |
+
+#### Cloud and Model Decisions
+
+**Chosen**: Scaleway (Personal Project account), Serverless Containers, Managed PostgreSQL with pgvector, Object Storage, and Generative APIs through the OpenAI-compatible interface.
+
+- Serverless models are currently hosted only in Paris (fr-par); a fixed region needs Dedicated Deployment.
+- Record model deprecation dates so a retirement does not break the service.
+
+**Alternatives**
+
+| Option | Notes | Status |
+| --- | --- | --- |
+| GCP | Cloud Run + Cloud SQL + GCS + Vertex AI | Backup |
+| STACKIT | German; serves only businesses and public bodies | Not usable for individuals |
+| DigitalOcean DB + backend | Managed PostgreSQL supports pgvector (extension `vector`); US company, check DPA; models stay on Scaleway | Backup |
+| OVHcloud | French, EU hosting; AI Endpoints in Gravelines; no direct Serverless Containers equivalent | Backup |
+| IONOS AI Model Hub | Inference in Germany; serves only businesses | Not usable for individuals |
+
+#### Production Requirements
+
+- **Observability**: structured logs with request IDs, metrics, distributed tracing, LLM tracing (Langfuse or LangSmith)
+- **Security**: API key authentication, rate limiting, audit log, service-to-service auth, secrets from a secret manager
+- **Data**: retention policy for uploads and logs, deletion endpoint, encryption at rest
+- **Reliability**: timeouts, retries with backoff, and request size limits on outbound calls
+- **Infrastructure**: Terraform, CI/CD to staging, tested backup and restore, runbook
+
+---
+
+### 5. Milestones
+
+| Milestone | Success Criteria |
+| --- | --- |
+| M1 | Go ↔ Python communication works |
+| M2 | Upload PDF and extract text |
+| M3 | Display chunks with page numbers |
+| M4 | Answer questions with citations |
+| M5 | Vector search works |
+| M6 | Deploy to Scaleway |
+| M7 | Production-ready demo with a published evaluation report |
+
+---
+
+### 6. Open Questions
+
+- LangGraph or custom workflow?
+- PostgreSQL immediately or later?
+- Local models or Scaleway APIs during development?
+- Minimal HTML UI or React?
+- Verify pgvector support on Scaleway PostgreSQL
+- Keep `/v1` API versioning or use unversioned paths?
+- Redis job queue or direct in-process ingestion?
+- Naming of the 42 subject analyzer (`subject_42`) and resume analyzer (`resume`)
+- Service-to-service: HTTP or gRPC?
+- Service-to-service auth: signed token or mTLS?
+- LLM tracing tool: Langfuse (self-hosted) or LangSmith?
+
+## Part 2: Development Plan (v2)
+
+
+### 1. Goal
 
 - **One-line goal**: Upload PDF documents, ask questions in natural language, and get answers with source page citations.
 - **Architecture principle**: RAG / agent logic in Python; the public API, document management, auth, and scheduling in Go; the whole system deployed to a public cloud.
 - **MVP scope**: Single user, 1–2 document types (carried over from plan.md: résumés and technical docs), focused on the Go backend.
 - **Out of MVP scope**: Multi-tenancy and full user management, real-time transaction data, credit decisions, multi-document comparison.
 
-## 2. System Architecture
+### 2. System Architecture
 
 ```
             ┌──────────────┐
@@ -41,7 +251,7 @@
 
 **Service contract**: HTTP JSON between Go and Python (MVP). The contract lives in `api/openapi.yaml`, and each side generates or validates against it. gRPC can come later.
 
-## 3. Technology Choices
+### 3. Technology Choices
 
 | Area | Choice | Status |
 | --- | --- | --- |
@@ -56,9 +266,9 @@
 | Deployment | Docker + Scaleway (Serverless Containers / Kapsule + Managed PostgreSQL); alternatives: GCP, STACKIT, DigitalOcean, OVHcloud | Decided (Scaleway) |
 | CI/CD | GitHub Actions | Decided |
 
-## 4. Phase Plan
+### 4. Phase Plan
 
-### Phase 0: Repository and engineering basics
+#### Phase 0: Repository and engineering basics
 
 - [x] Go directory layout (`cmd/api`, `internal/...`)
 - [x] `go test` and `make check`
@@ -67,14 +277,14 @@
 - [ ] Add `api/openapi.yaml`: define the interface between Go and Python
 - [ ] `docker-compose.yml`: run Postgres + pgvector locally
 
-### Phase 1: Both services skeleton
+#### Phase 1: Both services skeleton
 
 - [ ] Go: `cmd/api` starts the HTTP server, `GET /healthz`
 - [ ] Python: FastAPI starts, `GET /healthz`
 - [ ] Go calls Python `/healthz`, end-to-end connection works
 - [ ] Test: both health checks return 200
 
-### Phase 2: Document upload (Go)
+#### Phase 2: Document upload (Go)
 
 - [ ] `POST /documents` accepts PDF (multipart)
 - [ ] Validate file type (magic bytes) and size
@@ -82,7 +292,7 @@
 - [ ] Write document metadata (ID, file name, size, time, status)
 - [ ] Test: valid PDF succeeds, non-PDF is rejected, oversized file is rejected
 
-### Phase 3: Text extraction and chunking (Python)
+#### Phase 3: Text extraction and chunking (Python)
 
 - [ ] Python: accept a file path or bytes, extract text and tables per page
 - [ ] Chunk by paragraph or fixed length, with overlap
@@ -90,14 +300,14 @@
 - [ ] Go exposes an endpoint to view chunks, forwarded to Python
 - [ ] Test: chunk length, overlap, empty pages, correct page numbers
 
-### Phase 4: Retrieval (Python; Go forwards)
+#### Phase 4: Retrieval (Python; Go forwards)
 
 - [ ] Start with keyword retrieval (BM25 or simple matching)
 - [ ] Connect the embedding model and write vectors to pgvector
 - [ ] Implement top-k vector search returning chunks and page numbers
 - [ ] Test: correct ranking and correct source pages
 
-### Phase 5: Q&A and agent (Python; Go exposes)
+#### Phase 5: Q&A and agent (Python; Go exposes)
 
 - [ ] `POST /ask`: Go receives the question → calls Python → returns answer and sources
 - [ ] Python connects to the LLM (a placeholder implementation is fine for the MVP)
@@ -105,26 +315,26 @@
 - [ ] When there is no evidence, clearly answer "not found in the document"
 - [ ] Test: answers include sources; no fabrication when there is no evidence
 
-### Phase 6: Security and audit (mainly Go)
+#### Phase 6: Security and audit (mainly Go)
 
 - [ ] Simple API key auth (MVP)
 - [ ] Request rate limiting
 - [ ] Audit log: who asked what and which sources were cited (mask sensitive fields)
 - [ ] Test: requests without a key are rejected
 
-### Phase 7: Evaluation
+#### Phase 7: Evaluation
 
 - [ ] Prepare 20–30 questions with reference answers and source pages
 - [ ] Metrics: retrieval hit rate, citation accuracy, correct refusal rate
 - [ ] Store results in `docs/eval/` and compare them in CI
 
-### Phase 8: Containers and CI
+#### Phase 8: Containers and CI
 
 - [ ] `Dockerfile.api` (Go, multi-stage build)
 - [ ] `Dockerfile.rag` (Python, multi-stage build)
 - [ ] GitHub Actions: `go test` + `pytest` + `ruff` → build images → push to the container registry
 
-### Phase 8b: Observability, security, and operations
+#### Phase 8b: Observability, security, and operations
 
 - [ ] Structured JSON logs in Go and Python, with a request ID passed through every call
 - [ ] Metrics (request count, latency, error rate, token usage) exposed for scraping
@@ -139,7 +349,7 @@
 - [ ] Backup and restore: test restoring the database and the object storage bucket once
 - [ ] Runbook: short document on how to deploy, roll back, and check health
 
-### Phase 9: Cloud deployment (Scaleway chosen; GCP, STACKIT, DigitalOcean, OVHcloud as alternatives)
+#### Phase 9: Cloud deployment (Scaleway chosen; GCP, STACKIT, DigitalOcean, OVHcloud as alternatives)
 
 **Option A: GCP (alternative)**
 
@@ -151,8 +361,6 @@
 - [ ] Models: start with Vertex AI; for a local model, use a GPU VM or GKE node
 
 **Option B: Scaleway (current choice; French company, personal project account available, data processed in the EU)**
-
-> STACKIT only serves businesses and public bodies, so individuals cannot use it. That is why Scaleway was chosen.
 
 - [x] Create a Scaleway account with the "Personal Project" type (personal account, no company needed)
 - [ ] Runtime: deploy the Go API and the Python RAG service on Serverless Containers (or Kapsule Kubernetes for more control)
@@ -199,12 +407,12 @@
 
 **Alternative: IONOS AI Model Hub (Berlin, Germany)**: all inference happens in Germany, but it serves only businesses (Gewerbetreibende), so individuals cannot use it. Not included.
 
-### Phase 10: Demo interface
+#### Phase 10: Demo interface
 
 - [ ] Minimal web page: upload, ask, show the answer and sources
 - [ ] Or CLI: `docpilot upload` / `docpilot ask`
 
-## 5. Milestones and Acceptance Criteria
+### 5. Milestones and Acceptance Criteria
 
 | Milestone | Acceptance criteria | Estimated time |
 | --- | --- | --- |
@@ -213,41 +421,3 @@
 | M3: Q&A | Questions return answers with page-numbered sources; refuse when there is no evidence | TBD |
 | M4: Security and evaluation | API key, audit log, evaluation report | TBD |
 | M5: Cloud | A live URL where you can upload and ask questions | TBD |
-
-## 6. Open Questions
-
-- [ ] Agent framework: LangGraph or hand-written?
-- [x] Cloud: Scaleway (GCP, STACKIT, DigitalOcean, OVHcloud kept as alternatives)
-- [x] Models: Scaleway Generative APIs (self-hosted and Vertex AI kept as alternatives)
-- [ ] Does pgvector work on a real Scaleway Managed PostgreSQL instance? (Test with a small instance first)
-- [ ] Can a personal account complete Scaleway identity verification (required to unlock higher quotas: ID document and live face check)?
-- [ ] Service-to-service: HTTP or gRPC?
-- [ ] Service-to-service auth: signed token or mTLS? (phase 8b)
-- [ ] LLM tracing tool: Langfuse (self-hosted) or LangSmith? (phase 8b)
-- [ ] Infrastructure as code: Terraform (recommended) or the provider's own tool? (phase 8b)
-- [ ] Which two document types first? (Suggested: résumés and technical docs)
-- [ ] Which frontend?
-
-## 7. Progress Log
-
-- 2026-12-09: Re-planned as Python RAG + Go API + GCP cloud deployment, written to `plan1.md`. The old plan stays in `plan.md`.
-- 2026-12-09: Removed the banking direction (it was a mistake); document types changed back to résumés and technical docs; this phase focuses on the Go backend.
-- 2026-12-09: Added STACKIT as a cloud and model alternative (phase 9, option B); cloud and model choice still open.
-- 2026-12-09: STACKIT only serves businesses, so individuals cannot use it. Option B changed to Scaleway (personal project account). IONOS also serves only businesses and is not used.
-- 2026-12-09: Decided to use Scaleway for both cloud and models. GCP is option A and STACKIT is option C, kept as backups with their content unchanged.
-- 2026-12-09: Created a Scaleway personal account (option B, first step done). Next: verify pgvector on Managed PostgreSQL.
-- 2026-12-09: Added option D (DigitalOcean database and backend with Scaleway models) and option E (OVHcloud) as alternatives. Translated the plan into English.
-- 2026-12-09: Added phase 8b (observability, security, and operations) to close the enterprise-readiness gaps in the Go + Python stack.
-
-## Appendix: Can I build a cloud myself with Go?
-
-Go can build part of a platform, but you need to separate the layers:
-
-| Layer | Can you build it in Go? | Recommendation |
-| --- | --- | --- |
-| Cloud infrastructure (data centres, networking, VMs, hardware) | Not realistic | Use GCP / AWS / Azure / Scaleway, etc. |
-| Resource orchestration (a small PaaS: deploy, scale, health checks) | Yes | Write a control plane in Go that calls Kubernetes or the cloud provider SDK |
-| Cloud resource management (automatically create Cloud Run, Cloud SQL, etc.) | Yes | Use the Go SDK of your cloud provider, or Terraform for declarative management |
-| Application layer (DocPilot API, upload, audit) | Yes | This plan covers it |
-
-**Advice**: Don't build a cloud from scratch. The Go part of this project is the application backend, and the hosting is managed by a cloud provider. If you want to practise the "cloud platform" idea, build a small tool after phase 9: use the Go SDK of your cloud provider to deploy this project automatically (the IaC approach).
