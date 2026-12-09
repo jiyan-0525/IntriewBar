@@ -1,1 +1,7 @@
 docpilot
+# local uploads and data
+data/
+*.pdf
+
+# secrets
+.env
