@@ -198,7 +198,7 @@ DocPilot/
 - LangGraph or custom workflow?
 - PostgreSQL immediately or later?
 - Local models or Scaleway APIs during development?
-- Minimal HTML UI or React?
+- Which TypeScript framework and build tooling should the web UI use?
 - Verify pgvector support on Scaleway PostgreSQL
 - Keep `/v1` API versioning or use unversioned paths?
 - Redis job queue or direct in-process ingestion?
@@ -262,7 +262,7 @@ DocPilot/
 | Database | PostgreSQL 16 + pgvector | Decided (pgvector on Scaleway still to be verified) |
 | Vector search | pgvector (from stage 4) | Decided |
 | Models | Scaleway Generative APIs (chosen); alternatives: Vertex AI, self-hosted (Ollama, vLLM) | Decided (Scaleway) |
-| Frontend | Minimal HTML or React | Open, later |
+| Frontend | TypeScript web UI | Planned (Phase 7; framework and build tooling to be decided) |
 | Deployment | Docker + Scaleway (Serverless Containers / Kapsule + Managed PostgreSQL); alternatives: GCP, STACKIT, DigitalOcean, OVHcloud | Decided (Scaleway) |
 | CI/CD | GitHub Actions | Decided |
 
@@ -332,7 +332,7 @@ DocPilot/
 
 - [ ] `Dockerfile.api` (Go, multi-stage build)
 - [ ] `Dockerfile.rag` (Python, multi-stage build)
-- [ ] GitHub Actions: `go test` + `pytest` + `ruff` → build images → push to the container registry
+- [ ] GitHub Actions: `go test` + `pytest` + `ruff` + TypeScript type-check/tests/build → build images → push to the container registry
 
 #### Phase 8b: Observability, security, and operations
 
