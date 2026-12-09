@@ -9,10 +9,8 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688.svg?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL%20%2B%20pgvector-4169E1.svg?style=flat-square&logo=postgresql&logoColor=white)](https://github.com/pgvector/pgvector)
 [![Docker](https://img.shields.io/badge/Docker-2496ED.svg?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com)
-[![Status](https://img.shields.io/badge/Status-In%20Progress-yellow.svg?style=flat-square)](#status)
 
 *Go API • Python RAG • PostgreSQL + pgvector • Docker • Scaleway*
-
 <br />
 
 <!-- ![DocPilot UI Overview](docs/images/ui-overview.png) -->
