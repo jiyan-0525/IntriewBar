@@ -4,4 +4,6 @@ data/
 *.pdf
 
 # secrets
-.env
+.env__pycache__/
+*.pyc
+uploads/

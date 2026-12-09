@@ -1,55 +1,86 @@
 # DocPilot
 
-上传 PDF 文档，用自然语言提问，得到带来源引用的答案。
+Upload a PDF, ask questions in natural language, and get answers with source citations (page numbers and sections).
 
-> 项目仍在开发中，当前只有 CLI 原型和基础工程结构。
+> Status: early development (phase 0). The CLI is a prototype, and the API, ingestion worker, and RAG service are not implemented yet.
 
-## 环境要求
+## What it does
 
-- Go 1.26
-- Docker 与 Docker Compose（用于 PostgreSQL + pgvector、Redis）
-- make（可选）
+1. You upload a PDF through the Go API.
+2. A worker extracts the text page by page, splits it into chunks, and creates embeddings.
+3. The chunks and their vectors are stored in PostgreSQL with pgvector.
+4. When you ask a question, the Python agent finds the most relevant chunks and writes an answer that cites its sources, such as `[p. 3, Mandatory Part]`.
 
-## 快速开始
+## Tech stack
 
-1. 启动依赖服务：
+| Area | Technology |
+| --- | --- |
+| Backend API and worker | Go (`net/http`, pgx) |
+| RAG and agent service | Python 3.12, FastAPI |
+| Database | PostgreSQL 16 + pgvector |
+| Job queue | Redis (planned) |
+| PDF parsing | `pdftotext` (Poppler) |
+| Models | Scaleway Generative APIs (planned; OpenAI-compatible) |
+| Cloud | Scaleway (planned) |
+| Local services | Docker Compose |
 
-   ```bash
-   docker compose up -d
-   ```
+## Project plan
 
-2. 运行检查（格式、vet、测试）：
+The full plan, with phases, milestones, and open decisions, is in [plan1.md](plan1.md). The older plan is in [plan.md](plan.md).
 
-   ```bash
-   make check
-   ```
+## Quick start
 
-3. 运行 CLI：
+### Prerequisites
 
-   ```bash
-   go run ./cmd/cli ask "你的问题"
-   ```
+- Go 1.26 or newer
+- [uv](https://docs.astral.sh/uv/) (Python package manager), with Python 3.12
+- Docker and Docker Compose (needed for the database; optional until phase 1)
+- `make` (optional)
 
-4. 停止依赖服务：
+### 1. Check the Go code
 
-   ```bash
-   docker compose down
-   ```
+```bash
+make check
+```
 
-## 目录结构
+This runs the formatting check, `go vet`, and `go test`.
+
+### 2. Run the CLI prototype
+
+```bash
+go run ./cmd/cli ask "What are the mandatory features?"
+```
+
+For now it prints a placeholder answer.
+
+### 3. Start the database (optional until phase 1)
+
+```bash
+docker compose up -d
+```
+
+This starts PostgreSQL with pgvector and Redis. Stop them with `docker compose down`.
+
+### 4. Run the Python service (coming in phase 1)
+
+```bash
+cd rag
+uv run uvicorn app.main:app --reload
+```
+
+## Project structure
 
 ```text
 cmd/
-├── api/       # HTTP 服务入口（待实现）
-├── cli/       # 命令行入口
-└── worker/    # 文档入库 Worker 入口（待实现）
+├── api/       # HTTP API entry point (not implemented yet)
+├── cli/       # Command-line interface (prototype)
+└── worker/    # Ingestion worker entry point (not implemented yet)
 internal/
-└── storage/   # 原始 PDF 的本地存储
-migrations/    # 数据库迁移脚本
+└── storage/   # Stores uploaded PDFs on local disk
+migrations/    # Database schema (SQL)
+rag/           # Python RAG and agent service (in progress)
 ```
 
-## 设计文档
+## Design notes
 
-- [README_go.md](README_go.md)：Go 侧设计
-- [README_python.md](README_python.md)：Python 侧设计
-- [plan.md](plan.md)：开发计划
+- [README_python.md](README_python.md): Python agent design and Go/Python responsibilities
