@@ -10,14 +10,14 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL%20%2B%20pgvector-4169E1.svg?style=flat-square&logo=postgresql&logoColor=white)](https://github.com/pgvector/pgvector)
 [![Docker](https://img.shields.io/badge/Docker-2496ED.svg?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com)
 
-*Go API • Python RAG • PostgreSQL + pgvector • Docker • Scaleway*
+*Go API • Python RAG • TypeScript web UI (planned) • PostgreSQL + pgvector • Docker • Scaleway*
 <br />
 
 <!-- ![DocPilot UI Overview](docs/images/ui-overview.png) -->
 
 </div>
 
-DocPilot is a RAG (retrieval-augmented generation) system for PDF documents. It has a Go API for uploads and metadata, a Python service that parses and chunks the text, and PostgreSQL with pgvector for semantic search. Every answer cites the page and section it came from, so you can check the source instead of trusting the model. Upload and text extraction work today; chunking, retrieval, and question answering are in progress (see [Status](#status)).
+DocPilot is a RAG (retrieval-augmented generation) system for PDF documents. It has a Go API for uploads and metadata, a Python service that parses and chunks the text, and PostgreSQL with pgvector for semantic search. A planned TypeScript web UI will let users upload documents and ask questions. Every answer cites the page and section it came from, so you can check the source instead of trusting the model. Upload and text extraction work today; chunking, retrieval, and question answering are in progress (see [Status](#status)).
 
 ## Overview
 
@@ -25,6 +25,7 @@ DocPilot is a portfolio project that demonstrates:
 
 - Go backend development (API gateway, ingestion)
 - Python RAG services (parsing, chunking, retrieval, generation)
+- TypeScript web UI (planned; see Phase 7 in the [development plan](docs/2026-12-09.md))
 - PostgreSQL + pgvector for vector search
 - Docker, CI/CD, and cloud deployment (Scaleway)
 
@@ -67,6 +68,9 @@ A web UI screenshot will be added in Phase 7.
 User
  │
  ▼
+TypeScript Web UI (planned, Phase 7)
+ │
+ ▼
 Go API (cmd/api)                  upload, metadata, validation, auth (planned)
  │
  ▼
@@ -79,6 +83,7 @@ Python RAG Service (src/docpilot) parse, chunk, embed, retrieve, generate
 
 | Layer | Language | Responsibility |
 | --- | --- | --- |
+| Web UI | TypeScript | Document upload, question entry, answer and citation display (planned) |
 | API gateway | Go | Public endpoints, upload validation, metadata, forwarding questions to Python |
 | Ingestion worker | Go (`cmd/worker`) | Queue jobs: extract → chunk → embed → store (planned) |
 | RAG service | Python (FastAPI) | PDF parsing, chunking, retrieval, answer generation, citations |
@@ -144,6 +149,7 @@ make check   # gofmt, go vet, go test
 cmd/api/           Go API entry point
 cmd/cli/           CLI (planned, Phase 7)
 cmd/worker/        Ingestion worker (planned)
+web/               TypeScript web UI (planned, Phase 7)
 internal/storage/  Local file storage
 src/docpilot/      Python RAG service (FastAPI)
 migrations/        PostgreSQL schema
@@ -155,6 +161,7 @@ docs/              Development plan and archived plans
 | Area | Technology |
 | --- | --- |
 | API | Go |
+| Web UI | TypeScript (planned) |
 | RAG | Python + FastAPI |
 | PDF parsing | PyMuPDF |
 | Chunking | LangChain Text Splitters |
