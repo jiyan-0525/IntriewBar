@@ -1,23 +1,37 @@
+// package main
+
+// import (
+// 	"fmt"
+// 	"log"
+// 	"net/http"
+// )
+
+// func healthz(w http.ResponseWriter, r *http.Request) {
+// 	fmt.Fprintln(w, "OK")
+// }
+
+// func main() {
+// 	http.HandleFunc("/healthz", healthz)
+// 	log.Println("Starting server on :8000")
+// 	log.Fatal(http.ListenAndServe(":8000", nil))
+// }
+
+
 package main
 
 import (
 	"fmt"
-	"io"
-	"net/http"
+	"log"
+
+	"docpilot/internal/client"
 )
 
 func main() {
-	resp, err := 
-http.Get("http://localhost:8000/healthz")
-	if err != nil {
-		panic(err)
-	}
+	rag := client.New("http://localhost:8000")
 
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
+	body, err := rag.Health()
 	if err != nil {
-		panic(err)
+		log.Fatal(err)
 	}
 
 	fmt.Println(string(body))
