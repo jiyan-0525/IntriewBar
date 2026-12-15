@@ -20,6 +20,8 @@
 </div>
 DocPilot is a RAG (retrieval-augmented generation) system for PDF documents. It has a Go API for uploads and metadata, a Python service that parses and chunks the text, and PostgreSQL with pgvector for semantic search. A planned TypeScript web UI will let users upload documents and ask questions. Every answer cites the page and section it came from, so you can check the source instead of trusting the model. Upload and text extraction work today; chunking, retrieval, and question answering are in progress (see [Status](#status)).
 
+> **Latest update — 15.12.2026:** SQLAlchemy has been added to the Python service (`src/docpilot/db.py`). `/upload` now persists documents and page-numbered chunks to PostgreSQL + pgvector when `DATABASE_URL` is set. See [docs/15.12.2026.md](docs/15.12.2026.md) for what changed, how to run it, and how it was verified.
+
 ## Overview
 
 DocPilot is a portfolio project that demonstrates:
@@ -108,6 +110,13 @@ docker compose up -d
 
 This starts PostgreSQL 16 with pgvector on port `5432` and Redis on port `6379`. The default development credentials are in `docker-compose.yml` and are for local use only.
 
+Apply the schema and point the Python service at the database (persistence via SQLAlchemy is opt-in — if `DATABASE_URL` is unset, uploads are not stored in PostgreSQL):
+
+```bash
+docker compose exec -T postgres psql -U docpilot -d docpilot < migrations/001_init.sql
+export DATABASE_URL=postgresql+psycopg://docpilot:docpilot_password@localhost:5432/docpilot
+```
+
 ### 2. Run the Python RAG service
 
 ```bash
@@ -154,7 +163,8 @@ web/               TypeScript web UI (planned, Phase 7)
 internal/storage/  Local file storage
 src/docpilot/      Python RAG service (FastAPI)
 migrations/        PostgreSQL schema
-docs/              Development plan and archived plans
+tests/             Python tests (pytest)
+docs/              Development plan, dated notes (e.g. docs/15.12.2026.md), and archived plans
 ```
 
 ## Tech Stack
@@ -167,6 +177,7 @@ docs/              Development plan and archived plans
 | PDF parsing | PyMuPDF |
 | Chunking | LangChain Text Splitters |
 | Database | PostgreSQL + pgvector |
+| ORM | SQLAlchemy (Python service; schema source of truth is `migrations/001_init.sql`) |
 | Cloud | Scaleway |
 | CI/CD | GitHub Actions |
 | Containers | Docker |
@@ -178,11 +189,13 @@ docs/              Development plan and archived plans
 - Python FastAPI service with health check
 - PDF upload and local storage
 - PDF text extraction
+- SQLAlchemy models for documents/chunks (`src/docpilot/db.py`); `/upload` persists them when `DATABASE_URL` is set
+- Page-by-page chunking with page numbers (`extract_page_chunks` in `src/docpilot/services/pdf_service.py`)
 - Go → Python communication
 
 **In progress**
 
-- Text chunking with page numbers
+- Embeddings and pgvector storage (Phase 4)
 - Go upload endpoint (`POST /documents`)
 
 See [docs/archive/DEV_PLAN.md](docs/archive/DEV_PLAN.md) for the full roadmap.
