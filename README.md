@@ -26,7 +26,7 @@ DocPilot is a portfolio project that demonstrates:
 
 - Go backend development (API gateway, ingestion)
 - Python RAG services (parsing, chunking, retrieval, generation)
-- TypeScript web UI (planned; see Phase 7 in the [development plan](docs/2026-12-09.md))
+- TypeScript web UI (planned; see Phase 7 in the [development plan](DEV_PLAN.md)
 - PostgreSQL + pgvector for vector search
 - Docker, CI/CD, and cloud deployment (Scaleway)
 
