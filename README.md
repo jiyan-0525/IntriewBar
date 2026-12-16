@@ -181,6 +181,12 @@ docs/              Development plan, dated notes (e.g. docs/15.12.2026.md), and 
 | Cloud | Scaleway |
 | CI/CD | GitHub Actions |
 | Containers | Docker |
+| MCP | Model Context Protocol (`FastMCP` / Python SDK, planned) |
+
+## MCP Integration (Planned)
+
+- **DocPilot as an MCP Server:** Expose RAG capabilities (`list_documents`, `search_documents`, `ask_question` with page-numbered citations) as MCP tools/resources from `src/docpilot` so MCP-compatible clients (Claude Desktop, Cursor, IDEs) can query uploaded PDFs directly.
+- **DocPilot as an MCP Client:** Allow the Python RAG service to connect to external MCP servers during question answering to pull in additional context alongside PostgreSQL + pgvector chunks.
 
 ## Status
 
