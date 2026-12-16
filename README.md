@@ -2,7 +2,7 @@
 
 # 🎯 InterviewBar (面试吧)
 
-**AI-powered mock interview & coding evaluation platform with Go, Eino, MCP, and isolated Sandbox execution.**
+**AI-powered mock interview & coding evaluation Agent with Go, Eino, MCP, and isolated Sandbox execution.**
 
 [![Go](https://img.shields.io/badge/Go-1.26+-00ADD8.svg?style=flat-square&logo=go&logoColor=white)](https://go.dev)
 [![Gin](https://img.shields.io/badge/Gin-%20-00ADD8.svg?style=flat-square&logo=go&logoColor=white)](https://gin-gonic.com/)
