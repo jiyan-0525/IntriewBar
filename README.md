@@ -2,7 +2,7 @@
 
 # 🎯 InterviewBar (面试吧)
 
-**AI-powered mock interview & coding evaluation Agent with Go, Eino, MCP, and isolated Sandbox execution.**
+**AI-powered mock interview & coding evaluation agent with Go, Eino, MCP, and isolated Sandbox execution.**
 
 [![Go](https://img.shields.io/badge/Go-1.26+-00ADD8.svg?style=flat-square&logo=go&logoColor=white)](https://go.dev)
 [![Gin](https://img.shields.io/badge/Gin-%20-00ADD8.svg?style=flat-square&logo=go&logoColor=white)](https://gin-gonic.com/)
@@ -18,6 +18,8 @@
 </div>
 
 InterviewBar (面试吧) is a Go-first AI technical interview agent. It uses **Gin** as the HTTP API gateway, **Eino** to orchestrate multi-turn interviewer agents, **PostgreSQL + pgvector** for resume/question-bank RAG, **Redis** for session state and caching, **MCP** for standardized tool and context integration, and an isolated **Docker Sandbox** to safely run and evaluate live coding solutions.
+
+> 🚧 **Work in Progress (WIP):** Storage layer (PostgreSQL + `pgvector`, Redis) and database migrations are implemented and tested; Docker Sandbox, MCP tools, Eino Agent orchestration, and Gin API endpoints are currently under active development.
 
 ## Overview
 
