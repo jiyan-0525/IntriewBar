@@ -2,15 +2,15 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_USER: docpilot
-      POSTGRES_PASSWORD: docpilot_password
-      POSTGRES_DB: docpilot
+      POSTGRES_USER: interviewbar
+      POSTGRES_PASSWORD: interviewbar_password
+      POSTGRES_DB: interviewbar
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U docpilot -d docpilot"]
+      test: ["CMD-SHELL", "pg_isready -U interviewbar -d interviewbar"]
       interval: 5s
       timeout: 5s
       retries: 10

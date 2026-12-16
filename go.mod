@@ -1,4 +1,4 @@
-module docpilot
+module interviewbar
 
 go 1.26.0
 
