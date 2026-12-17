@@ -22,6 +22,11 @@ func NewRedisStore(ctx context.Context, addr string) (*RedisStore, error) {
 	return &RedisStore{client: client}, nil
 }
 
+// Ping verifies Redis connectivity.
+func (s *RedisStore) Ping(ctx context.Context) error {
+	return s.client.Ping(ctx).Err()
+}
+
 // Close closes the Redis client.
 func (s *RedisStore) Close() error {
 	return s.client.Close()

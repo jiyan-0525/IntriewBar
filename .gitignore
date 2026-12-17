@@ -3,15 +3,18 @@ data/
 uploads/
 *.pdf
 
+# build outputs
+bin/
+
 # secrets
 .env
+.env.*
+!.env.example
 
 # python
 .venv/
 __pycache__/
 *.pyc
-__pycache__/
-*.pyc __pycache__/
-*.pyc
-__pycache__/
-*.pyc
+
+# docs
+docs/

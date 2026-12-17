@@ -1,38 +1,86 @@
-// package main
-
-// import (
-// 	"fmt"
-// 	"log"
-// 	"net/http"
-// )
-
-// func healthz(w http.ResponseWriter, r *http.Request) {
-// 	fmt.Fprintln(w, "OK")
-// }
-
-// func main() {
-// 	http.HandleFunc("/healthz", healthz)
-// 	log.Println("Starting server on :8000")
-// 	log.Fatal(http.ListenAndServe(":8000", nil))
-// }
-
-
 package main
 
 import (
-	"fmt"
+	"context"
+	"errors"
 	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
-	"docpilot/internal/client"
+	"interviewbar/internal/api"
+	ibmCp "interviewbar/internal/mcp"
+	"interviewbar/internal/sandbox"
+	"interviewbar/internal/storage"
 )
 
 func main() {
-	rag := client.New("http://localhost:8000")
+	addr := envOrDefault("API_ADDR", ":8080")
+	dsn := envOrDefault("DATABASE_URL", "postgres://interviewbar:interviewbar_password@localhost:5432/interviewbar?sslmode=disable")
+	redisAddr := envOrDefault("REDIS_ADDR", "localhost:6379")
+	uploadDir := envOrDefault("UPLOAD_DIR", "./uploads")
 
-	body, err := rag.Health()
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	initCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	pgStore, err := storage.NewPostgresStore(initCtx, dsn)
 	if err != nil {
-		log.Fatal(err)
+		log.Fatalf("connect postgres: %v", err)
+	}
+	defer pgStore.Close()
+
+	redisStore, err := storage.NewRedisStore(initCtx, redisAddr)
+	if err != nil {
+		log.Fatalf("connect redis: %v", err)
+	}
+	defer func() {
+		if err := redisStore.Close(); err != nil {
+			log.Printf("close redis: %v", err)
+		}
+	}()
+
+	localStore, err := storage.NewLocalStore(uploadDir)
+	if err != nil {
+		log.Fatalf("init local storage: %v", err)
 	}
 
-	fmt.Println(string(body))
+	srv := api.NewServer(api.Deps{
+		Store:    pgStore,
+		State:    redisStore,
+		Files:    localStore,
+		Runner:   sandbox.NewDockerRunner(),
+		Problems: ibmCp.DefaultProblemBank(),
+	})
+
+	httpSrv := &http.Server{
+		Addr:              addr,
+		Handler:           srv.Engine(),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer shutdownCancel()
+		if err := httpSrv.Shutdown(shutdownCtx); err != nil {
+			log.Printf("graceful shutdown error: %v", err)
+		}
+	}()
+
+	log.Printf("InterviewBar Gin API server listening on %s", addr)
+	if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatalf("api server error: %v", err)
+	}
+}
+
+func envOrDefault(key, fallback string) string {
+	if val := os.Getenv(key); val != "" {
+		return val
+	}
+	return fallback
 }
