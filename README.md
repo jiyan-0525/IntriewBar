@@ -11,7 +11,7 @@
 [![Redis](https://img.shields.io/badge/Redis-DC382D.svg?style=flat-square&logo=redis&logoColor=white)](https://redis.io)
 [![MCP](https://img.shields.io/badge/MCP-10B981.svg?style=flat-square)](https://modelcontextprotocol.io)
 [![Docker](https://img.shields.io/badge/Docker-Sandbox-2496ED.svg?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com)
-[![DigitalOcean](https://img.shields.io/badge/DigitalOcean-0080FF.svg?style=flat-square&logo=digitalocean&logoColor=white)](https://www.digitalocean.com)
+[![AWS](https://img.shields.io/badge/AWS-232F3E.svg?style=flat-square&logo=amazonwebservices&logoColor=white)](https://aws.amazon.com)
 
 <br />
 <!-- ![InterviewBar UI Overview](docs/images/ui-overview.png) -->
@@ -19,7 +19,7 @@
 
 InterviewBar (面试吧) is a Go-first AI technical interview agent. It uses **Gin** as the HTTP API gateway, **Eino** to orchestrate multi-turn interviewer agents, **PostgreSQL + pgvector** for resume/question-bank RAG, **Redis** for session state and caching, **MCP** for standardized tool and context integration, and an isolated **Docker Sandbox** to safely run and evaluate live coding solutions.
 
-> 🚧 **Work in Progress (WIP):** Storage layer (PostgreSQL + `pgvector`, Redis) and database migrations are implemented and tested; Docker Sandbox, MCP tools, Eino Agent orchestration, and Gin API endpoints are currently under active development.
+> 🚧 **Work in Progress (WIP):** Storage layer (PostgreSQL + `pgvector`, Redis), hardened Docker Sandbox (`internal/sandbox`), official Go MCP Server (`internal/mcp`, `cmd/mcp-server`), and Gin API Gateway (`internal/api`, `cmd/api`) are implemented and tested; Eino Agent orchestration is currently under active development.
 
 ## Overview
 
@@ -78,28 +78,51 @@ docker compose up -d
 Apply the initial schema:
 
 ```bash
-docker compose exec -T postgres psql -U docpilot -d docpilot < migrations/001_init.sql
+docker compose exec -T postgres psql -U interviewbar -d interviewbar < migrations/001_init.sql
 ```
 
-### 2. Run the Go API
+### 2. Pull Sandbox Runtime Images (Go & Python)
 
 ```bash
-go run ./cmd/api
+docker pull golang:1.22-alpine
+docker pull python:3.12-alpine
 ```
 
-### 3. Run checks
+### 3. Build & Run the MCP Server
 
 ```bash
-make check   # gofmt, go vet, go test
+# Build the MCP server binary
+go build -o bin/mcp-server ./cmd/mcp-server
+
+# Run over Streamable HTTP (exposes /mcp and /healthz)
+./bin/mcp-server -transport http -addr :8090
+curl http://localhost:8090/healthz
+
+# Or run over stdio (for CLI / IDE / Eino MCP clients)
+./bin/mcp-server -transport stdio
+```
+
+### 4. Run Tests & Checks
+
+```bash
+# Fast unit tests (skips live Docker containers)
+go test -short -v ./internal/sandbox/... ./internal/mcp/...
+
+# Full Sandbox + MCP tests (runs real isolated Docker containers)
+go test -v ./internal/sandbox/... ./internal/mcp/...
+
+# Full repo checks (gofmt, go vet, go test)
+make check
 ```
 
 ## Project Layout
 
 ```text
 cmd/api/           Gin API entry point
+cmd/mcp-server/    MCP server CLI (stdio & Streamable HTTP transports)
 internal/agent/    Eino agent graphs and interviewer workflows (planned)
-internal/mcp/      MCP server/client tools & resources (planned)
-internal/sandbox/  Docker-based isolated code execution runner (planned)
+internal/mcp/      Official Go MCP SDK server, tools, and coding problem bank
+internal/sandbox/  Hardened Docker-based isolated code execution runner (Go & Python)
 internal/storage/  PostgreSQL (pgvector) & Redis repositories
 migrations/        PostgreSQL schema
 docs/              Architecture notes and development plan
@@ -116,12 +139,29 @@ docs/              Architecture notes and development plan
 | Sandbox | Docker (isolated container execution) |
 | Database & Vector | PostgreSQL + pgvector |
 | Cache & State | Redis |
+| Cloud Deployment | AWS (EC2, RDS, ElastiCache, S3 — planned) |
 | CI/CD | GitHub Actions |
+
+## AWS Deployment Plan
+
+Because the live-coding sandbox executes user code inside ephemeral Docker containers, cloud deployment is planned in two stages:
+
+### Stage 1 — Single-Node MVP / Demo (Cost-Effective)
+- **Compute:** Single **AWS EC2** instance (Ubuntu, `t3.small` or `t3.medium`) with Docker & Docker Compose.
+- **Services:** Run Gin API Gateway, MCP Server, PostgreSQL (`pgvector`), Redis, and the Docker Sandbox on the same host.
+- **Ingress & TLS:** Front the API with **Caddy** or **Nginx** for automatic HTTPS termination.
+- **Why EC2:** Serverless container runtimes (e.g., AWS Lambda / ECS Fargate) do not permit Docker-in-Docker; EC2 gives direct, controlled access to the Docker daemon for isolated sandbox runs.
+
+### Stage 2 — Cloud-Native Production Architecture
+- **Resume Storage (`storage.Store`):** Swap `LocalStore` for an **Amazon S3** implementation behind the existing `storage.Store` interface.
+- **Database & Vector Search:** Migrate to **Amazon RDS for PostgreSQL** (with the `pgvector` extension enabled) via `DATABASE_URL`.
+- **Session Cache:** Migrate to **Amazon ElastiCache (Redis)** via `REDIS_ADDR`.
+- **Compute & Sandbox Isolation:** Run the stateless Gin API + Eino Agent on **ECS / EC2**, and isolate the `mcp-server` + Docker Sandbox on a dedicated EC2 instance restricted by VPC Security Groups (with optional gVisor `runsc` runtime hardening).
 
 ## Roadmap
 
-- **Phase 1:** Gin API skeleton, Redis session state, PostgreSQL + pgvector schema migration
-- **Phase 2:** Eino multi-turn interviewer agent + resume/question-bank RAG
-- **Phase 3:** MCP integration for standardized interview tools and rubrics
-- **Phase 4:** Isolated Docker Sandbox for live coding execution and automated grading
-- **Phase 5:** Streaming UI / CLI, CI/CD, and end-to-end demo
+- **Phase 1:** Gin API gateway, Redis session state, PostgreSQL + pgvector schema migration ✅
+- **Phase 2:** Isolated Docker Sandbox for live coding execution (`internal/sandbox`) ✅
+- **Phase 3:** Official Go MCP Server for standardized interview tools and rubrics (`internal/mcp`) ✅
+- **Phase 4:** Eino multi-turn interviewer agent + resume/question-bank RAG (`internal/agent`)
+- **Phase 5:** Streaming UI / CLI, CI/CD, and AWS cloud deployment
